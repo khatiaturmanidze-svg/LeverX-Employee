@@ -25,7 +25,7 @@ export function createBrowserClient(base, options) {
     path,
     { method = 'GET', body, rawBody, form, headers = {} } = {},
   ) {
-    const response = await fetch(base + path, {
+    const response = await fetch(base + '/api' + path, {
       method,
       headers: {
         ...((body !== undefined || rawBody !== undefined) && {

@@ -4,11 +4,12 @@ dist/
 .vscode/
 dist-server/
 .env
-.env.test
+.env.*
+!.env.example
+!.env.*.example
 apps/backend/src/db.json
 coverage/
 .codex-git-tmp/
-.env
 
 # Agent-generated artifacts
 agent-plan-*.md
