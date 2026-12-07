@@ -45,6 +45,7 @@ interface AppOptions {
 
 export function createApp(prisma: PrismaClient, options: AppOptions) {
   const app = express();
+  const api = express.Router();
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -59,7 +60,7 @@ export function createApp(prisma: PrismaClient, options: AppOptions) {
     app.set('trust proxy', options.trustProxy);
   app.locals.allowPublicSignup =
     options.allowPublicSignup ?? !options.session.production;
-  app.use(
+  api.use(
     createAuditMiddleware(
       options.audit ?? ((event) => console.info(JSON.stringify(event))),
     ),
@@ -73,15 +74,15 @@ export function createApp(prisma: PrismaClient, options: AppOptions) {
   const csrfMiddleware = createCsrfMiddleware(options.appOrigin);
 
   app.use(cors({ origin: options.appOrigin, credentials: true }));
-  app.use(express.json({ limit: '100kb' }));
-  app.use(express.static(options.staticDirectory, { redirect: false }));
-
+  // Keep the infrastructure health endpoint available outside the API prefix.
   app.use(createHealthRoutes());
-  app.use((_req, res, next) => {
+  api.use(express.json({ limit: '100kb' }));
+  api.use(createHealthRoutes());
+  api.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  app.get(
+  api.get(
     '/csrf',
     createRateLimiter(
       prisma,
@@ -89,7 +90,7 @@ export function createApp(prisma: PrismaClient, options: AppOptions) {
       options.rateLimits?.csrf ?? { limit: 120, windowMs: 10 * 60 * 1000 },
     ),
   );
-  app.post(
+  api.post(
     ['/sign-in', '/sign-up', '/set-new-password'],
     createRateLimiter(
       prisma,
@@ -97,10 +98,10 @@ export function createApp(prisma: PrismaClient, options: AppOptions) {
       options.rateLimits?.auth ?? { limit: 30, windowMs: 15 * 60 * 1000 },
     ),
   );
-  app.use(sessionMiddleware);
-  app.use(csrfMiddleware);
-  app.get('/csrf', issueCsrfToken);
-  app.post('/sign-up', (_req, res, next) => {
+  api.use(sessionMiddleware);
+  api.use(csrfMiddleware);
+  api.get('/csrf', issueCsrfToken);
+  api.post('/sign-up', (_req, res, next) => {
     if (!app.locals.allowPublicSignup) {
       res.status(403).json({
         error: 'Public signup is disabled. Contact your administrator.',
@@ -113,11 +114,11 @@ export function createApp(prisma: PrismaClient, options: AppOptions) {
   const repositories = createRepositories(prisma);
 
   // Only business API routes receive artificial latency.
-  app.use(
+  api.use(
     ['/sign-in', '/sign-up', '/set-new-password', '/users', '/requests'],
     createSyntheticLatencyMiddleware(),
   );
-  app.use(
+  api.use(
     createAuthRoutes(
       createAuthController(
         createAuthService(prisma),
@@ -126,26 +127,55 @@ export function createApp(prisma: PrismaClient, options: AppOptions) {
       authMiddleware,
     ),
   );
-  app.use(
+  api.use(
     createEmployeeRoutes(
       createEmployeeController(createEmployeeService(prisma, repositories)),
       authMiddleware,
     ),
   );
-  app.use(
+  api.use(
     createRequestRoutes(
       createRequestController(createRequestService(prisma, repositories)),
       authMiddleware,
     ),
   );
 
-  app.use(
+  api.use(
     '/employees/:employeeId/visas',
     authMiddleware,
     requirePasswordChanged,
     createVisaRoutes(
       createVisaController(createVisaService(prisma, repositories)),
     ),
+  );
+  // API misses must never fall through to static files or the React shell.
+  api.use((_req, res) => {
+    res.status(404).json({ error: 'Route not found' });
+  });
+  app.use('/api', api);
+  app.use(
+    express.static(options.staticDirectory, { redirect: false, index: false }),
+  );
+  // Match the React page routes explicitly so missing assets still return 404.
+  app.get(
+    [
+      '/',
+      '/signin',
+      '/signup',
+      '/new-password',
+      '/main',
+      '/details/:id',
+      '/roles',
+      '/requests/:id',
+      '/create',
+      '/rendering-test',
+    ],
+    (_req, res) => {
+      res.sendFile('index.html', {
+        root: options.staticDirectory,
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+    },
   );
   app.use((_req, res) => {
     res.status(404).json({ error: 'Route not found' });
