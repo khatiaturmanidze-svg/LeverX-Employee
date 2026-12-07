@@ -56,7 +56,7 @@ try {
       production: config.production,
     },
   });
-  server = app.listen(config.port);
+  server = app.listen(config.port, '0.0.0.0');
   await once(server, 'listening');
   const address = server.address();
   console.log(
