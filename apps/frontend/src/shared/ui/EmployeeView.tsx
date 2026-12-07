@@ -1,7 +1,7 @@
 import React from 'react';
 import { IEmployee } from '../../types/type';
 import { formatDateOfBirth } from '../lib/core';
-import { DetailRow } from '@features/edit';
+import { DetailRow } from '@features/edit/ui/DetailRow';
 
 interface EmployeeViewProps {
   user: IEmployee;

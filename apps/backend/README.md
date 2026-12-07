@@ -8,7 +8,7 @@
 - `src/repositories/` contains Prisma queries and transaction-aware persistence helpers, composed once and passed to services.
 - `src/middleware/` contains authentication, synthetic latency, and centralized error handling. Expected service failures preserve their response shape; malformed JSON returns `400`, oversized request bodies return `413`, and unexpected failures are logged and return generic `500` JSON.
 
-For example, `GET /users/:id` goes through `employeeRoutes.ts`, then `employeeController.ts`, then `employeeService.ts`. The controller sends the employee returned by the service as JSON.
+For example, `GET /api/users/:id` goes through `employeeRoutes.ts`, then `employeeController.ts`, then `employeeService.ts`. The controller sends the employee returned by the service as JSON. API paths documented below are relative to the `/api` prefix unless already shown with it. `/health` is also available outside that prefix for infrastructure probes.
 
 Importing the application does not open a port or initialize storage. `/health` is public and outside the paths selected for synthetic latency. Normal startup does not read/write `db.json` or seed an account.
 
@@ -24,6 +24,8 @@ npm.cmd run db:migrate --workspace=@mono/backend
 ```
 
 Prisma applies the migration history in `prisma/migrations/` and records it in `_prisma_migrations`. The existing `node apps/backend/dist/scripts/migrate.js` command also delegates to Prisma migration deployment. To create a development Admin explicitly, set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, then run `npm.cmd run db:seed --workspace=@mono/backend`. An existing account is preserved.
+
+Prisma CLI configuration uses `DIRECT_URL` when provided and otherwise falls back to `DATABASE_URL`. Runtime Prisma and session-store connections use `DATABASE_URL`. For Neon, use a pooled runtime URL and the direct URL for migrations, both selecting the same database. See the [root setup and deployment instructions](../../README.md).
 
 `DATABASE_PATH` is only for a manual JSON snapshot import, relative to `apps/backend`; it is not runtime storage. Validate with `node apps/backend/dist/scripts/importLowdbReads.js --validate-only`, then import with `--import`. The importer uses a Prisma transaction, rejects conflicting identities, and preserves existing credentials on repeated imports. It replaces related visa and request rows for imported employees; treat it as a snapshot transfer rather than ongoing synchronization.
 
@@ -72,7 +74,7 @@ The root `npm.cmd run test` command still runs frontend tests only. CI runs that
 
 ## Cookie authentication and permissions
 
-The browser first calls `GET /api/me`, then `GET /api/csrf`. Vite removes `/api` before proxying to Express. Login and signup require the anonymous session cookie and CSRF token; successful authentication regenerates both and persists the session before replying. React keeps identity and CSRF state in Redux memory. It never reads or writes a login credential in web storage. Every API slice includes cookies and uses the shared CSRF wrapper; uploads let Fetch set the multipart boundary.
+The browser first calls `GET /api/me`, then `GET /api/csrf`. Vite forwards `/api` unchanged to Express. Login and signup require the anonymous session cookie and CSRF token; successful authentication regenerates both and persists the session before replying. React keeps identity and CSRF state in Redux memory. It never reads or writes a login credential in web storage. Every API slice includes cookies and uses the shared CSRF wrapper; uploads let Fetch set the multipart boundary.
 
 `POST /set-new-password` accepts only `{ newPassword }`. The server derives the target from the session, changes the hash/flag/version in one transaction, and issues a replacement session. Other browsers fail their next account-version check. This is the required temporary-password flow; ordinary voluntary password changes and forgotten-password reset are separate features. Passwords are at least eight characters and at most 72 UTF-8 bytes. `POST /sign-out` destroys the stored session and clears its cookie; a failed store operation is not reported as logout success.
 

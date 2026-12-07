@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import HeaderTabs from './HeaderTabs';
 import { IEmployee } from '../../types/type';
-import { BtnLogOff, BtnSupport, LoggedInUser } from '.';
+import BtnLogOff from './BtnLogOff';
+import BtnSupport from './BtnSupport';
+import LoggedInUser from './LoggedInUser';
 
 interface HeaderMenuProps {
   loggedInUser: IEmployee | null;

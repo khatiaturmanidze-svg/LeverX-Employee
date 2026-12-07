@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icon } from '@shared/ui';
+import Icon from '@shared/ui/Icon';
 
 interface DetailRowProps<FieldName extends string = string> {
   icon: string;

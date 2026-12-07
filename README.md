@@ -1,68 +1,216 @@
-# setup and installation
+# LeverX-Employee
 
-### install dependencies
+An employee directory and leave-management demo built with React, Express, and PostgreSQL. The frontend and backend share an npm-workspaces repository and can run behind one application URL.
 
-npm i
+## Features
 
-### configure env variables
+- Employee directory with search, filters, and grid, list, and table views.
+- Employee profiles with work contacts and permission-controlled personal details.
+- Admin employee creation, spreadsheet import, and role management.
+- Leave requests with manager/Admin approval.
+- Visa management, including dedicated CRUD API endpoints.
+- PostgreSQL-backed cookie sessions, CSRF protection, and temporary-password replacement.
 
-Create a `.env` file in the root directory and define the following variables:
-`VITE_API_PORT` -> The port the backend server runs on
-`VITE_API_TARGET` -> The full URL the frontend proxies to
-`SESSION_SECRET` -> Stable backend-only cookie signing secret (generate from at least 32 random bytes)
-`APP_ORIGIN` -> Browser-visible origin used for CSRF and CORS policy
-`BCRYPT_SALT_ROUNDS` -> Cost factor for password hashing
-`DATABASE_URL` -> PostgreSQL connection URL used by the backend
-`DATABASE_PATH` -> Optional JSON snapshot path for the manual importer, relative to `apps/backend`
-`SEED_ADMIN_EMAIL` -> Email for the explicitly seeded development Admin
-`SEED_ADMIN_PASSWORD` -> Password used when creating that development Admin
+The project also retains its rendering research page and optional AI/GitHub automation. Use fake data for public demos.
 
-### database
+## Stack and repository layout
 
-Normal startup uses PostgreSQL and does not create/read a JSON database or automatically create an Admin. Start your local PostgreSQL server, create the database named in `DATABASE_URL`, then run from the repository root:
+| Area     | Technology / location                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------ |
+| Frontend | React 19, TypeScript, Redux Toolkit Query, React Router, Sass, Vite; `apps/frontend`                               |
+| Backend  | Express 5, TypeScript, Prisma 7 with the PostgreSQL adapter; `apps/backend`                                        |
+| Database | PostgreSQL; schema and migrations in `apps/backend/prisma`                                                         |
+| Tests    | Vitest/Testing Library for React; Node's test runner and isolated PostgreSQL schemas for backend integration tests |
+| CI       | GitHub Actions: lint, typecheck, build, frontend tests, and PostgreSQL integration tests                           |
 
-```powershell
-npm.cmd run build --workspace=@mono/backend
-node apps/backend/dist/scripts/migrate.js
-node apps/backend/dist/scripts/seedAdmin.js
+```text
+apps/frontend/              Browser UI, public assets, and frontend tests
+apps/backend/src/           Routes, controllers, services, repositories, middleware
+apps/backend/prisma/        Database schema and migration history
+apps/backend/tests/         Backend regression and integration tests
+docs/                       Sample employee-upload spreadsheet
+.github/workflows/          CI and optional repository automation
+.agents/skills/             Instructions used by the optional AI tooling
+scripts/                    Local Jira/Codex helpers and AI PR review
 ```
 
-The seed is optional when you already have an account. It uses the two development-admin settings and preserves an existing account's password and identity.
+## Local setup
 
-To transfer an existing JSON snapshot, use the separate importer after schema setup:
+### 1. Install prerequisites and dependencies
 
-```powershell
-node apps/backend/dist/scripts/importLowdbReads.js --validate-only
-node apps/backend/dist/scripts/importLowdbReads.js --import
+Use Node.js **22.12 or newer within the 22.x release line**, npm, and a running PostgreSQL server. CI uses Node 22 and PostgreSQL 18.
+
+Run all commands from the repository root, containing the root `package.json` and `package-lock.json`:
+
+```sh
+npm ci
 ```
 
-Keep the original snapshot as a backup. Imports are manual transfers; the running application does not synchronize JSON and SQL. The current credential import uses plain INSERTs, so a second import into an already populated auth table reports a duplicate instead of overwriting passwords.
+On Windows PowerShell, use `npm.cmd` if execution policy blocks `npm.ps1`.
 
-See [the backend setup and SQL test instructions](apps/backend/README.md) and [the migration course](docs/postgresql-migration-learning-guide.md).
+### 2. Configure your local environment
 
-For the current Prisma setup, verified status, and examples from this backend, see [the Prisma guide](docs/prisma-guide.md).
+Copy the template once; preserve an existing `.env`:
 
-# scripts to run from root directory
+```powershell
+Copy-Item .env.example .env
+```
 
-- `npm run dev` -> builds the project, then starts the frontend and backend in parallel
-- `npm run test` -> runs frontend tests with Vitest
-- `npm run test --workspace=@mono/backend` -> builds/runs backend tests; SQL integration cases require `TEST_DATABASE_URL` (see backend README)
-- `npm run test:db:setup` -> creates/checks the dedicated PostgreSQL test database configured in `.env.test`
-- `npm run test:integration` -> builds/runs all backend tests against PostgreSQL; fails if the test database is unavailable (see backend README)
-- `npm run test:watch` -> runs tests in watch mode
-- `npm run test:coverage` -> runs tests with coverage report
+Edit `.env`:
 
-# test data
+1. Set `DATABASE_URL` to your local PostgreSQL connection URL.
+2. Set `SESSION_SECRET` to a stable random value generated with:
 
-I've included the test spreadsheet at `docs/sample-users-upload.xlsx` for easy access.
+   ```sh
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
 
-# research document and examples
+3. Keep `APP_ORIGIN=http://localhost:5173` for the default development server.
+4. If you need an initial Admin, choose `SEED_ADMIN_EMAIL` and a unique `SEED_ADMIN_PASSWORD` before running the optional seed below.
 
-- `apps/frontend/test/docs/rendering-research.md` -> research document comparing DOM, Canvas, WebGL, and WebGPU rendering approaches.
-- `apps/frontend/src/pages/test-rendering/` -> example implementation files used by the research page:
-  - `DomTest.tsx` -> renders a large grid with regular DOM elements.
-  - `CanvasTest.tsx` -> renders the same grid with the Canvas 2D API.
-  - `WebGpuTest.tsx` -> renders animated cells with WebGPU instancing.
-  - `TestRenderingPage.tsx` -> switches between the available rendering examples.
-- `/rendering-test` -> frontend route where the rendering examples can be opened while the app is running.
-- `docs/sample-users-upload.xlsx` -> sample spreadsheet for testing employee upload data.
+The template leaves the session secret and seed password empty. Private `.env` files are ignored by Git; example templates can be committed.
+
+### 3. Create the database and apply migrations
+
+Create the database named in `DATABASE_URL` using pgAdmin, `psql`, or your PostgreSQL tool. For the example database name, the SQL is:
+
+```sql
+CREATE DATABASE leverx_employee;
+```
+
+Then build the backend and apply the committed migration history:
+
+```sh
+npm run build --workspace=@mono/backend
+npm run db:migrate --workspace=@mono/backend
+```
+
+Migrations create/update tables; they do not populate demo employees. Prisma records applied migrations in `_prisma_migrations`.
+
+### 4. Create an initial Admin, if needed
+
+After setting the two `SEED_ADMIN_*` values in `.env`:
+
+```sh
+npm run db:seed --workspace=@mono/backend
+```
+
+The seed creates one development Admin. It preserves a matching existing account's ID, role, and password; it is not a password-reset command. Normal startup never seeds accounts. Local public signup creates ordinary Employee-role accounts by default.
+
+### 5. Start development
+
+```sh
+npm run dev
+```
+
+This builds both workspaces, then starts the backend with file watching and the Vite development server.
+
+- Frontend: <http://localhost:5173>
+- Backend health: <http://localhost:3000/health>
+- Browser API requests: `/api/...`; Vite forwards that prefix unchanged to Express.
+
+Sign in with your account. An Admin can create/import fake employees; new employees receive a temporary password and must replace it on first login.
+
+## Environment settings
+
+| Variable                                          | Purpose                                                                                                                      |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                    | Required runtime PostgreSQL URL; use a pooled Neon URL for the hosted demo.                                                  |
+| `DIRECT_URL`                                      | Optional direct/unpooled URL for Prisma CLI migrations; falls back to `DATABASE_URL` locally.                                |
+| `SESSION_SECRET`                                  | Required backend cookie-signing secret, generated once from at least 32 random bytes.                                        |
+| `APP_ORIGIN`                                      | Browser-visible origin for CORS/CSRF; production requires HTTPS with no page path.                                           |
+| `NODE_ENV`                                        | `development` locally; `production` when hosted.                                                                             |
+| `PORT`                                            | Backend port supplied by the host; falls back to `VITE_API_PORT` or `3000`.                                                  |
+| `VITE_API_TARGET` / `VITE_API_PORT`               | Local Vite proxy target / backend-port fallback.                                                                             |
+| `TRUST_PROXY`                                     | Verified proxy IPs/subnets or hop count for HTTPS termination; leave unset for direct local connections. `true` is rejected. |
+| `ALLOW_PUBLIC_SIGNUP`                             | Defaults to enabled locally and disabled in production.                                                                      |
+| `BCRYPT_SALT_ROUNDS`                              | Password-hashing cost; template uses `13`.                                                                                   |
+| `SYNTHETIC_LATENCY_MIN` / `SYNTHETIC_LATENCY_MAX` | Optional artificial delays in milliseconds; templates use `0`.                                                               |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`        | Used only by the explicit Admin seed command.                                                                                |
+| `TEST_DATABASE_URL`                               | Dedicated `_test` database for integration tests, configured in `.env.test`.                                                 |
+| `DATABASE_PATH`                                   | Optional legacy JSON importer input, relative to `apps/backend`; not runtime storage.                                        |
+
+Backend secrets must not use the `VITE_` prefix, which exposes values to browser code.
+
+## Checks and tests
+
+```sh
+npm run lint:check
+npm run typecheck
+npm run build
+npm test
+```
+
+`npm test` runs the frontend suite only. For full backend integration coverage, copy `.env.test.example` to `.env.test` once, set your local credentials and a database name ending in `_test`, then run:
+
+```sh
+npm run test:db:setup
+npm run test:integration
+```
+
+Setup creates/checks the dedicated test database. The integration runner refuses a missing/invalid test URL or unavailable database. Tests create isolated schemas and clean up their own data. Never use the hosted demo database as the test database.
+
+`npm run test --workspace=@mono/backend` also builds/runs backend tests, but skips SQL-dependent cases when `TEST_DATABASE_URL` is absent. Use `test:integration` for the complete database-backed check.
+
+| Other command                                 | Behavior                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------- |
+| `npm run dev-backend`                         | Watch backend source and rebuild/restart on changes; requires an initial build. |
+| `npm run dev-frontend`                        | Start Vite.                                                                     |
+| `npm run start-backend`                       | Run the compiled backend with Node, without a watcher.                          |
+| `npm run test:watch`                          | Watch frontend tests.                                                           |
+| `npm run test:coverage`                       | Frontend coverage report.                                                       |
+| `npm run lint` / `npm run format`             | Apply ESLint fixes / formatting; these change files.                            |
+| `npm run db:studio --workspace=@mono/backend` | Inspect the database with Prisma Studio.                                        |
+
+The local pre-commit hook runs lint and typecheck using installed dependencies. CI additionally builds and runs frontend and PostgreSQL integration tests.
+
+## Production deployment
+
+The intended demo setup is one Render Node Web Service serving React and Express, with PostgreSQL on Neon. This repository does not include a provisioned cloud service or live URL.
+
+```text
+Browser -> Render: React pages + Express /api endpoints -> Neon PostgreSQL
+```
+
+Use the repository root for Render's commands:
+
+| Setting                      | Value                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| Deployment branch            | `main`, after reviewing/testing changes on `develop`.                                   |
+| Node version                 | Set `NODE_VERSION` to a compatible Node 22.x version.                                   |
+| Build command (Free service) | `npm ci --include=dev && npm run build && npm run db:migrate --workspace=@mono/backend` |
+| Start command                | `node apps/backend/dist/server.js`                                                      |
+| Health check                 | `/health`                                                                               |
+
+The build applies migrations because Render Free has no separate pre-deploy command. Paid services can use that stage instead. Keep seeds and database resets out of build and startup. [Render deployment stages](https://render.com/docs/deploys)
+
+Use [.env.production.example](.env.production.example) as the checklist. In Render's Environment settings, provide the real HTTPS `APP_ORIGIN`, stable `SESSION_SECRET`, pooled Neon `DATABASE_URL`, and direct Neon `DIRECT_URL`. Keep SSL enabled, public signup off, and artificial latency at zero. The two URLs select the same Neon branch/database; Prisma CLI configuration uses the direct connection. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)
+
+Verify `TRUST_PROXY` against the hosting route so HTTPS cookies and client IPs work correctly. Check login/logout, ownership denial, visa CRUD, page refreshes, and persistence after a redeploy. `/health` is a process check, not a continuous database-readiness probe.
+
+To load a private local production file explicitly after building:
+
+```sh
+node --env-file=.env.production apps/backend/dist/scripts/migrate.js
+node --env-file=.env.production apps/backend/dist/server.js
+```
+
+The backend normally loads the root `.env`; it does not automatically select `.env.production`. Host-provided process settings take precedence. Check cloud costs and free-plan limits before creating services.
+
+## API and database details
+
+Application endpoints use `/api`, including `/api/me`, `/api/csrf`, `/api/users`, `/api/requests/:employeeId`, and `/api/employees/:employeeId/visas`. `/health` and `/api/health` are public. React page routes serve `index.html`; unknown API paths and missing assets return JSON 404s.
+
+See the [backend guide](apps/backend/README.md) for API contracts, permissions, sessions, database tests, and the optional legacy JSON importer. PostgreSQL is runtime storage. The importer is a manual snapshot transfer; it can replace related visa/request rows for imported employees and does not synchronize JSON with SQL.
+
+## Samples, research, and optional automation
+
+- [Sample spreadsheet](docs/sample-users-upload.xlsx): review before using Admin employee upload.
+- [Rendering research](apps/frontend/test/docs/rendering-research.md): background for the `/rendering-test` DOM, Canvas, and WebGPU examples.
+- [AI skill instructions](.agents/skills/github-actions-review/SKILL.md): used by optional CI failure analysis; developer tooling, not app runtime code.
+- `.github/workflows/ai-pr-review.yml`: optional frontend PR review using `OPENAI_API_KEY`; skips review without the key. API usage can incur charges.
+- `.github/workflows/ci-failure-review.yml`: optional AI analysis of failed same-repository **push** runs on `develop`/`main`. Unmerged PR/fork runs are skipped because `workflow_run` can access secrets. Protect those integration branches. [GitHub workflow-run security](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
+- `.github/workflows/create-pr.yml`: manually creates a PR from a pushed feature branch using `GITHUB_TOKEN`; repository settings must allow GitHub Actions to create PRs.
+- `npm run agent:plan -- KEY-123`, `agent:implement`, and `agent:publish`: optional local Codex/Jira helpers requiring the Codex CLI and a Jira connection. Publishing asks for approval before committing/pushing.
+
+Use feature branches and PRs into `develop`, then release tested changes through a PR from `develop` into `main`.

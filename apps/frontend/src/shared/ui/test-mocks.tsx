@@ -181,8 +181,8 @@ export const employeeHeaderSharedUiModule = {
   ),
 };
 
-export const employeeViewFeaturesEditFactory = async (
-  importOriginal: () => Promise<typeof import('@features/edit')>,
+export const employeeViewDetailRowFactory = async (
+  importOriginal: () => Promise<typeof import('@features/edit/ui/DetailRow')>,
 ) => {
   const actual = await importOriginal();
   return {

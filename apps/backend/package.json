@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "prisma generate && tsc",
-    "start": "nodemon dist/server.js",
+    "start": "node dist/server.js",
+    "dev": "nodemon dist/server.js",
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "npm run build && node --test tests/*.test.js",
     "test:db:setup": "node scripts/integrationTests.mjs --setup",

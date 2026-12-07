@@ -30,12 +30,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check PR creation token
+      - name: Check GitHub token
         env:
-          PR_CREATION_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$PR_CREATION_TOKEN" ]; then
-            echo "::error::Repository secret PR_CREATION_TOKEN is required."
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "::error::The workflow's GITHUB_TOKEN is unavailable."
             exit 1
           fi
 

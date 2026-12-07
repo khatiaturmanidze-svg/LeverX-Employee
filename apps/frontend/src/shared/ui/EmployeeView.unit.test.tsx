@@ -8,9 +8,9 @@ afterEach(() => {
   cleanup();
 });
 
-vi.mock('@features/edit', async (importOriginal) => {
-  const { employeeViewFeaturesEditFactory } = await import('./test-mocks');
-  return employeeViewFeaturesEditFactory(importOriginal);
+vi.mock('@features/edit/ui/DetailRow', async (importOriginal) => {
+  const { employeeViewDetailRowFactory } = await import('./test-mocks');
+  return employeeViewDetailRowFactory(importOriginal);
 });
 
 describe('EmployeeView', () => {
