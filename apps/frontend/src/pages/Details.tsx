@@ -1,35 +1,41 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { Header } from '../components/reusable/Header';
-import { getLoggedInUser, canEdit } from '../utils/core';
+import React, { lazy, Suspense, useState, useMemo, useCallback } from 'react';
+import { Header } from '@shared/ui';
+import { canEdit, getErrorMessage } from '@shared/lib';
 import { useParams } from 'react-router-dom';
-import AvatarSection from '../components/Details/AvatarSection';
-import { EmployeeView } from '../components/Details/EmployeeView';
-import { EmployeeEditForm } from '../components/Details/EmployeeEditForm';
-import {
-  useGetEmployeeDetailsQuery,
-  useGetUsersQuery,
-  useUpdateEmployeeMutation,
-} from '../features/usersApi';
-import { EmployeeUpdate } from '../types/type';
+import { useGetEmployeeDetailsQuery } from '../features/usersApi';
+import { useGetHeaderProps } from '@shared/lib';
+import Loading from '@/shared/ui/Loading';
+import AccessDenied from '@/shared/ui/AccessDenied';
+
+const AvatarSection = lazy(() => import('@shared/ui/AvatarSection'));
+
+const EmployeeView = lazy(async () => {
+  const module = await import('@shared/ui/EmployeeView');
+  return { default: module.EmployeeView };
+});
+
+const EmployeeEditForm = lazy(async () => {
+  const module = await import('@features/edit/ui/EmployeeEditForm');
+  return { default: module.EmployeeEditForm };
+});
 
 export default function Details(): React.ReactElement {
   const [isEditing, setIsEditing] = useState<boolean>(false);
 
+  const {
+    loggedUser,
+    isAdmin,
+    isLoading: isHeaderLoading,
+  } = useGetHeaderProps();
   const { id } = useParams<{ id: string }>();
-  const { data: allUsers = [] } = useGetUsersQuery();
 
   const {
     data: viewedEmployee,
-    isLoading: employeeLoading,
+    isLoading,
+    isFetching,
     isError,
+    error,
   } = useGetEmployeeDetailsQuery(id!, { skip: !id });
-  const [updateEmployee] = useUpdateEmployeeMutation();
-
-  const loggedUser = useMemo(() => {
-    return getLoggedInUser(allUsers) || null;
-  }, [allUsers]);
-
-  const isAdmin = useMemo(() => loggedUser?.role === 'Admin', [loggedUser]);
 
   const canUserEdit = useMemo(() => {
     if (!loggedUser || !viewedEmployee) return false;
@@ -45,40 +51,37 @@ export default function Details(): React.ReactElement {
   };
 
   const handleCopyLink = () => {
-    if (
-      localStorage.getItem('loggedInUser') ||
-      sessionStorage.getItem('loggedInUser')
-    ) {
+    if (loggedUser) {
       navigator.clipboard.writeText(window.location.href);
     }
   };
 
-  const handleSaveSuccess = async (updated: EmployeeUpdate) => {
-    if (!viewedEmployee) return;
-    await updateEmployee({
-      id: viewedEmployee._id,
-      update: updated,
-    }).unwrap();
-    setIsEditing(false);
-  };
+  if (isHeaderLoading) {
+    return <Loading />;
+  }
 
-  if (employeeLoading) {
+  if (isLoading || isFetching) {
     return (
       <>
         <Header loggedInUser={loggedUser} isAdmin={isAdmin} />
         <main>
-          <h1>Loading Employee Details...</h1>
+          <Loading />
         </main>
       </>
     );
   }
 
   if (isError || !viewedEmployee) {
+    const forbidden = error && 'status' in error && error.status === 403;
     return (
       <>
         <Header loggedInUser={loggedUser} isAdmin={isAdmin} />
         <main>
-          <h1>Employee not found</h1>
+          {forbidden ? (
+            <AccessDenied />
+          ) : (
+            <h1>{error ? getErrorMessage(error) : 'Employee not found'}</h1>
+          )}
         </main>
       </>
     );
@@ -87,24 +90,23 @@ export default function Details(): React.ReactElement {
   return (
     <>
       <Header loggedInUser={loggedUser} isAdmin={isAdmin} />
-
       <section className="user-details">
-        <AvatarSection
-          user={viewedEmployee}
-          canEdit={canUserEdit}
-          onEditClick={handleEditClick}
-          onCopyLink={handleCopyLink}
-        />
-
-        {isEditing ? (
-          <EmployeeEditForm
+        <Suspense fallback={<Loading />}>
+          <AvatarSection
             user={viewedEmployee}
-            onCancel={handleExitEdit}
-            onSaveSuccess={handleSaveSuccess}
+            canEdit={canUserEdit}
+            onEditClick={handleEditClick}
+            onCopyLink={handleCopyLink}
           />
-        ) : (
-          <EmployeeView user={viewedEmployee} />
-        )}
+        </Suspense>
+
+        <Suspense fallback={<Loading />}>
+          {isEditing ? (
+            <EmployeeEditForm user={viewedEmployee} onCancel={handleExitEdit} />
+          ) : (
+            <EmployeeView user={viewedEmployee} />
+          )}
+        </Suspense>
       </section>
     </>
   );

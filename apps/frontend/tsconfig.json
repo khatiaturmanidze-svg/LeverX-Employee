@@ -1,8 +1,27 @@
 {
   "extends": "../../tsconfig.common.json",
-  "include": ["src/*"],
+  "include": ["src", "setUpTests.ts", "**/*.test.ts", "**/*.test.tsx"],
   "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "outDir": "dist",
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+
+    "paths": {
+      "@/*": ["./src/*"],
+      "@app/*": ["./src/app/*"],
+      "@pages/*": ["./src/pages/*"],
+      "@features/*": ["./src/features/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@types/*": ["./src/types/*"]
+    },
+    "types": [
+      "vite/client",
+      "vitest/globals",
+      "@testing-library/jest-dom",
+      "@webgpu/types",
+      "react/canary",
+      "react-dom/canary"
+    ]
   }
 }

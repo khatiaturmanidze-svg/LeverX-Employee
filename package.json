@@ -7,12 +7,24 @@
   ],
   "type": "module",
   "scripts": {
-    "dev:frontend": "npm run dev -w @mono/frontend",
-    "dev:backend": "npm run start -w @mono/backend",
+    "build": "npm run build --workspace=@mono/frontend && npm run build --workspace=@mono/backend",
+    "dev": "npm-run-all build --parallel dev-backend dev-frontend",
+    "start-backend": "npm run start -w @mono/backend",
+    "dev-frontend": "npm run dev -w @mono/frontend",
     "lint": "eslint \"apps/**/*.{js,jsx,ts,tsx,json}\" --fix",
+    "lint:check": "eslint \"apps/**/*.{js,jsx,ts,tsx,json}\"",
     "format": "prettier --write \"apps/**/*.{js,jsx,ts,tsx,json,css,scss,sass,md}\"",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "npm run test -w @mono/frontend",
+    "test:db:setup": "npm run test:db:setup -w @mono/backend",
+    "test:integration": "npm run test:integration -w @mono/backend",
+    "test:watch": "npm run test:watch -w @mono/frontend",
+    "test:coverage": "npm run test:coverage -w @mono/frontend",
+    "agent:plan": "node scripts/agent-plan.mjs",
+    "agent:implement": "node scripts/agent-implement.mjs",
+    "agent:publish": "node scripts/agent-publish.mjs",
+    "dev-backend": "npm run dev -w @mono/backend"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
@@ -23,16 +35,21 @@
     "eslint-plugin-react": "^7.37.5",
     "globals": "^15.15.0",
     "husky": "^9.1.7",
+    "npm-run-all": "^4.1.5",
     "prettier": "^3.8.1",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
     "typescript": "^5.9.3"
   },
-  "lint-staged": {
-    "apps/**/*.{js,ts,jsx,tsx}": [
-      "eslint --fix",
-      "prettier --write"
-    ],
-    "apps/**/*.{scss,sass,css}": [
-      "prettier --write"
-    ]
+  "dependencies": {
+    "openai": "^6.37.0",
+    "zod": "^4.6.5"
+  },
+  "overrides": {
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "engines": {
+    "node": ">=22.12.0 <23"
   }
 }

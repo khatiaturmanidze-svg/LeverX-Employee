@@ -1,15 +1,23 @@
-import React, { useState, useMemo } from 'react';
-import { Header } from '../components/reusable/Header';
-import BasicSearchForm from '../components/Main/SearchBasic';
-import SearchAdvanced from '../components/Main/SearchAdvanced';
-import EmployeeHeader from '../components/Main/EmployeeHeader';
-import EmployeeContainer from '../components/Main/EmployeeContainer';
-import { getLoggedInUser } from '../utils/core';
-import { AdvancedSearchCriteria } from '../components/Main/SearchAdvanced';
+import React, { lazy, Suspense, useState, useMemo } from 'react';
+import { Header, TabGroup } from '@shared/ui';
+import type { AdvancedSearchCriteria } from '@features/search/ui/SearchAdvanced';
+import type { SearchCriteria } from '@features/search/ui/SearchBasic';
+import {
+  filterUsers,
+  filterAdvancedUsers,
+} from '@features/search/lib/userFilters';
+import { useGetHeaderProps } from '@shared/lib';
 import { useGetUsersQuery } from '../features/usersApi';
-import { SearchCriteria } from '../components/Main/SearchBasic';
-import { filterUsers, filterAdvancedUsers } from '../utils/userFilters';
-import TabGroup from '../components/reusable/TabGroup';
+import Loading from '@/shared/ui/Loading';
+import { LazyImage } from '@shared/ui';
+
+const EmployeeHeader = lazy(() => import('@shared/ui/EmployeeHeader'));
+
+const EmployeeContainer = lazy(() => import('@shared/ui/EmployeeContainer'));
+
+const SearchBasic = lazy(() => import('@features/search/ui/SearchBasic'));
+
+const SearchAdvanced = lazy(() => import('@features/search/ui/SearchAdvanced'));
 
 export default function Main(): React.ReactElement {
   const [isBasicSearch, setIsBasicSearch] = useState(true);
@@ -18,16 +26,13 @@ export default function Main(): React.ReactElement {
   );
   const [advancedCriteria, setAdvancedCriteria] =
     useState<AdvancedSearchCriteria | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-
-  const { data: allUsers = [] } = useGetUsersQuery();
-
-  const loggedUser = useMemo(
-    () => getLoggedInUser(allUsers) || null,
-    [allUsers],
-  );
-
-  const isAdmin = useMemo(() => loggedUser?.role === 'Admin', [loggedUser]);
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'table'>('grid');
+  const { data: allUsers = [], isLoading: isUsersLoading } = useGetUsersQuery();
+  const {
+    loggedUser,
+    isAdmin,
+    isLoading: isHeaderLoading,
+  } = useGetHeaderProps();
 
   const filteredUsers = useMemo(() => {
     if (basicCriteria) {
@@ -50,6 +55,10 @@ export default function Main(): React.ReactElement {
     setBasicCriteria(null);
     setAdvancedCriteria(criteria);
   };
+
+  if (isUsersLoading || isHeaderLoading) {
+    return <Loading />;
+  }
 
   return (
     <>
@@ -77,20 +86,27 @@ export default function Main(): React.ReactElement {
               },
             ]}
           />
-          <EmployeeHeader users={filteredUsers} onViewChange={setViewMode} />
-          {isBasicSearch ? (
-            <BasicSearchForm onSearchSubmit={handleBasicSearch} />
-          ) : (
-            <SearchAdvanced onSearchSubmit={handleAdvancedSearch} />
-          )}
+          <Suspense fallback={<Loading />}>
+            <EmployeeHeader users={filteredUsers} onViewChange={setViewMode} />
+          </Suspense>
+          <Suspense fallback={<Loading />}>
+            {isBasicSearch ? (
+              <SearchBasic onSearchSubmit={handleBasicSearch} />
+            ) : (
+              <SearchAdvanced onSearchSubmit={handleAdvancedSearch} />
+            )}
+          </Suspense>
           {filteredUsers.length === 0 ? (
-            <img
+            <LazyImage
               src="./svgs/not-found.jpg"
               alt="nothing found"
               className="nothing-found"
+              skeletonClassName="lazy-image--empty-state"
             />
           ) : (
-            <EmployeeContainer users={filteredUsers} viewMode={viewMode} />
+            <Suspense fallback={<Loading />}>
+              <EmployeeContainer users={filteredUsers} viewMode={viewMode} />
+            </Suspense>
           )}
         </div>
       </div>

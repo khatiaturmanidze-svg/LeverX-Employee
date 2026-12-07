@@ -1,19 +1,26 @@
-import React, { useState, useMemo } from 'react';
-import { getLoggedInUser } from '../utils/core';
-import { Header } from '../components/reusable/Header';
-import { RolesEmployee } from '../components/Roles/RolesEmployee';
+import React, { lazy, Suspense, useState } from 'react';
+import { Header } from '@shared/ui';
 import { useGetUsersQuery } from '../features/usersApi';
-import { useFilteredItems, useRoleChange } from '../utils/customHooks';
+import {
+  useFilteredItems,
+  useRoleChange,
+  useGetHeaderProps,
+} from '@shared/lib';
+import Loading from '@/shared/ui/Loading';
+
+const RolesEmployee = lazy(async () => {
+  const module = await import('@features/role-change/ui/RolesEmployee');
+  return { default: module.RolesEmployee };
+});
 
 export default function Roles(): React.ReactElement {
   const [searchTerm, setSearchTerm] = useState('');
-  const { data: allUsers = [] } = useGetUsersQuery();
-
-  const loggedUser = useMemo(() => {
-    return getLoggedInUser(allUsers) || null;
-  }, [allUsers]);
-
-  const isAdmin = useMemo(() => loggedUser?.role === 'Admin', [loggedUser]);
+  const { data: allUsers = [], isLoading: isUsersLoading } = useGetUsersQuery();
+  const {
+    loggedUser,
+    isAdmin,
+    isLoading: isHeaderLoading,
+  } = useGetHeaderProps();
 
   const { handleRoleChange, error } = useRoleChange(loggedUser);
 
@@ -24,6 +31,10 @@ export default function Roles(): React.ReactElement {
       user.first_name.toLowerCase().startsWith(term.toLowerCase()) ||
       user.last_name.toLowerCase().startsWith(term.toLowerCase()),
   );
+
+  if (isUsersLoading || isHeaderLoading) {
+    return <Loading />;
+  }
 
   return (
     <>
@@ -42,16 +53,17 @@ export default function Roles(): React.ReactElement {
           </div>
           {error && <p className="section-roles__error">{error}</p>}
           <p className="section-roles__book">Address book role</p>
-          <p className="section-roles__vacation">Vacation role</p>
           <p className="section-roles__admin">Admin</p>
-          {filteredUsers.map((user) => (
-            <RolesEmployee
-              key={user._id}
-              user={user}
-              isAdmin={isAdmin}
-              onRoleChange={handleRoleChange}
-            />
-          ))}
+          <Suspense fallback={<Loading />}>
+            {filteredUsers.map((user) => (
+              <RolesEmployee
+                key={user._id}
+                user={user}
+                isAdmin={isAdmin}
+                onRoleChange={handleRoleChange}
+              />
+            ))}
+          </Suspense>
         </section>
       </main>
     </>
