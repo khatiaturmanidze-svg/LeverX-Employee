@@ -10,7 +10,7 @@ import test from 'node:test';
 import { createTestDatabase, sqlTestOptions } from './helpers/postgres.js';
 import { testSessionOptions, createTestRequest } from './helpers/sessions.js';
 
-async function launch(t, url, snapshotPath) {
+async function launch(t, url, { snapshotPath = '', production = false }) {
   const child = spawn(
     process.execPath,
     [fileURLToPath(new URL('../dist/server.js', import.meta.url))],
@@ -21,8 +21,10 @@ async function launch(t, url, snapshotPath) {
         DATABASE_PATH: snapshotPath,
         PORT: '0',
         SESSION_SECRET: 'startup-test-session-secret-with-at-least-32-bytes',
-        APP_ORIGIN: 'http://localhost:5173',
-        NODE_ENV: 'test',
+        APP_ORIGIN: production
+          ? 'https://app.example'
+          : 'http://localhost:5173',
+        NODE_ENV: production ? 'production' : 'test',
         BCRYPT_SALT_ROUNDS: '4',
         SYNTHETIC_LATENCY_MIN: '',
         SYNTHETIC_LATENCY_MAX: '',
@@ -64,6 +66,36 @@ async function launch(t, url, snapshotPath) {
   return { base, stop };
 }
 
+// A backend-only checkout doesn't require the Vite output. CI builds both
+// workspaces and must fail if the compiled server can't serve the real app.
+if (process.env.CHECK_PRODUCTION_BUILD === '1') {
+  test('production server serves health, the React shell and its entry bundle', async (t) => {
+    const database = await createTestDatabase(t);
+    const { base } = await launch(t, database.url, { production: true });
+    const get = async (pathname) => {
+      const response = await fetch(base + pathname, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(5000),
+      });
+      assert.equal(response.status, 200, pathname);
+      return response;
+    };
+
+    const health = await get('/health');
+    assert.deepEqual(await health.json(), { message: 'Server is running' });
+
+    const page = await get('/');
+    assert.match(page.headers.get('content-type'), /text\/html/);
+    const html = await page.text();
+    assert.match(html, /id="root"/);
+    const entry = html.match(/<script\b[^>]*\bsrc="(\/assets\/[^"]+\.js)"/);
+    assert.ok(entry, 'Missing Vite entry script in the production page');
+    const bundle = await get(entry[1]);
+    assert.match(bundle.headers.get('content-type'), /javascript/);
+    assert.ok((await bundle.text()).trim(), 'Empty entry bundle');
+  });
+}
+
 test(
   'SQL startup and restart preserve accounts without creating a JSON file',
   sqlTestOptions,
@@ -74,7 +106,7 @@ test(
       `unused-employee-${randomUUID()}.json`,
     );
     assert.equal(existsSync(snapshotPath), false);
-    const first = await launch(t, database.url, snapshotPath);
+    const first = await launch(t, database.url, { snapshotPath });
     assert.equal((await fetch(`${first.base}/health`)).status, 200);
 
     const credentials = {
@@ -98,7 +130,7 @@ test(
     assert.equal(existsSync(snapshotPath), false);
     await first.stop();
 
-    const second = await launch(t, database.url, snapshotPath);
+    const second = await launch(t, database.url, { snapshotPath });
     const secondRequest = createTestRequest(
       second.base,
       database.prisma,
