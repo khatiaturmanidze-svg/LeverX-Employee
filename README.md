@@ -21,7 +21,7 @@ The project also retains its rendering research page and optional AI/GitHub auto
 | Backend  | Express 5, TypeScript, Prisma 7 with the PostgreSQL adapter; `apps/backend`                                        |
 | Database | PostgreSQL; schema and migrations in `apps/backend/prisma`                                                         |
 | Tests    | Vitest/Testing Library for React; Node's test runner and isolated PostgreSQL schemas for backend integration tests |
-| CI       | GitHub Actions: lint, typecheck, build, frontend tests, and PostgreSQL integration tests                           |
+| CI/CD    | GitHub Actions validates changes. Render deploys passing commits from `main` and checks `/health`.                 |
 
 ```text
 apps/frontend/              Browser UI, public assets, and frontend tests
@@ -162,11 +162,19 @@ Setup creates/checks the dedicated test database. The integration runner refuses
 | `npm run lint` / `npm run format`             | Apply ESLint fixes / formatting; these change files.                            |
 | `npm run db:studio --workspace=@mono/backend` | Inspect the database with Prisma Studio.                                        |
 
-The local pre-commit hook runs lint and typecheck using installed dependencies. CI additionally builds and runs frontend and PostgreSQL integration tests.
+The local pre-commit hook runs lint and typecheck using installed dependencies. On pull requests and pushes to `develop` or `main`, [GitHub Actions](.github/workflows/ci.yml) installs from the lockfile, runs both checks, builds both workspaces, then runs the frontend and PostgreSQL suites. The CI database runs in a temporary PostgreSQL 18 service. This workflow needs no production credentials.
+
+CI also starts the compiled server in production mode against an isolated test schema. It checks the JSON response from `/health`, the built React page and its JavaScript entry bundle. To include this check locally after configuring the test database, run from the repository root in PowerShell:
+
+```powershell
+npm.cmd run build
+$env:CHECK_PRODUCTION_BUILD = '1'
+try { npm.cmd run test:integration } finally { Remove-Item Env:CHECK_PRODUCTION_BUILD }
+```
 
 ## Production deployment
 
-The intended demo setup is one Render Node Web Service serving React and Express, with PostgreSQL on Neon. This repository does not include a provisioned cloud service or live URL.
+One Render Node Web Service serves React and Express, with PostgreSQL on Neon. Render manages continuous deployment through its GitHub integration. The trigger and health path are service settings, so configure them when recreating the service.
 
 ```text
 Browser -> Render: React pages + Express /api endpoints -> Neon PostgreSQL
@@ -177,12 +185,17 @@ Use the repository root for Render's commands:
 | Setting                      | Value                                                                                   |
 | ---------------------------- | --------------------------------------------------------------------------------------- |
 | Deployment branch            | `main`, after reviewing/testing changes on `develop`.                                   |
+| Auto-Deploy                  | **After CI Checks Pass** under Settings → Deploy.                                       |
 | Node version                 | Set `NODE_VERSION` to a compatible Node 22.x version.                                   |
 | Build command (Free service) | `npm ci --include=dev && npm run build && npm run db:migrate --workspace=@mono/backend` |
 | Start command                | `node apps/backend/dist/server.js`                                                      |
 | Health check                 | `/health`                                                                               |
 
-The build applies migrations because Render Free has no separate pre-deploy command. Paid services can use that stage instead. Keep seeds and database resets out of build and startup. [Render deployment stages](https://render.com/docs/deploys)
+For a release, merge a reviewed `develop` → `main` PR. Render waits for checks on the resulting **main commit**. Failed or missing checks block automatic deployment. Keep Render as the only automatic trigger to avoid duplicate builds. [Render CI integration](https://render.com/docs/deploys#integrating-with-ci)
+
+Render rebuilds that commit from the lockfile. The build runs `prisma migrate deploy` once after both apps compile and applies only pending migrations. Render Free has no separate pre-deploy command. Keep migrations, seeds and resets out of the start command. A restart can reuse the existing build.
+
+Verify that the SHA on the live Render deploy matches the passing GitHub Actions run. Check the build log for the migration result, then confirm that `GET /health` returns HTTP 200 with `{"message":"Server is running"}` and the app opens over HTTPS. If a check fails, fix the cause before releasing again.
 
 Use [.env.production.example](.env.production.example) as the checklist. In Render's Environment settings, provide the real HTTPS `APP_ORIGIN`, stable `SESSION_SECRET`, pooled Neon `DATABASE_URL`, and direct Neon `DIRECT_URL`. Keep SSL enabled, public signup off, and artificial latency at zero. The two URLs select the same Neon branch/database; Prisma CLI configuration uses the direct connection. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)
 
