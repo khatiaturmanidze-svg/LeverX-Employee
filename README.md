@@ -34,6 +34,54 @@ docs/                       Sample employee-upload spreadsheet
 scripts/                    Local Jira/Codex helpers and AI PR review
 ```
 
+## Full stack with Docker Compose
+
+Run these commands from the repository root with Docker Desktop in Linux container mode or Docker Engine with Compose v2 or newer. Compose starts React with Vite, the compiled Express API and a separate PostgreSQL 18 database. Docker installs the workspace dependencies. For development without Docker, see [Local setup](#local-setup).
+
+### First start
+
+Generate `.env.docker` **once** with Node.js. This command refuses to overwrite an existing file. Keep the file private and reuse it with the same database volume.
+
+```sh
+node -e "const key = () => require('node:crypto').randomBytes(32).toString('hex'); require('node:fs').writeFileSync('.env.docker', 'DOCKER_DB_PASSWORD=' + key() + '\nDOCKER_SESSION_SECRET=' + key() + '\nAPI_PORT=3000\n', { flag: 'wx', mode: 0o600 })"
+```
+
+If a port is busy, change `API_PORT` (default 3000) or add `FRONTEND_PORT` (default 5173) in `.env.docker`. Adjust the URLs below to match. Compose updates the Vite proxy and the API's allowed browser origin automatically.
+
+```sh
+docker compose --env-file .env.docker up --build --wait
+docker compose --env-file .env.docker ps -a
+docker compose --env-file .env.docker logs migrate
+```
+
+Open **<http://localhost:5173>** to use the app. Use `localhost` for the frontend so the browser origin matches the API's CSRF checks. Vite forwards `/api` requests to `backend` over the Compose network. Both [the proxied health endpoint](http://localhost:5173/api/health) and [the direct API check](http://127.0.0.1:3000/health) should return HTTP 200 with `{"message":"Server is running"}`.
+
+### Development
+
+- Edit `apps/frontend/src`, `apps/frontend/public` or `apps/frontend/index.html` on your computer. Vite watches these read-only mounts and updates the browser. Dependencies and build caches stay in the container.
+- Run the frontend tests with `docker compose --env-file .env.docker exec frontend npm test`.
+- After changing dependencies, Vite configuration, backend code or migrations, rerun `docker compose --env-file .env.docker up --build --wait`.
+
+### Migrations and restarts
+
+Compose waits for `db` to accept connections, then runs `npm run db:migrate` (`prisma migrate deploy`) in the `migrate` image. Prisma applies pending migrations from `apps/backend/prisma/migrations` without seeding accounts. Exit code 0 lets the API start `node dist/server.js`. Once the API is healthy, Vite starts and checks the proxy through `/api/health`.
+
+The API and migration job connect to `db:5432/employee` inside Compose. The database has no published host port. Your existing `.env`, `DATABASE_URL` and `DIRECT_URL` are separate from this setup.
+
+- For a clean database, use a new project name, e.g. `docker compose --env-file .env.docker -p employee-check up --build --wait`. Stop the other stack first to free the port. Keep the same `-p employee-check` on subsequent commands for this project.
+- Stop with `docker compose --env-file .env.docker down`. The named volume `pgdata` keeps the database across container replacement. **Adding `-v` deletes the volume and its data.**
+
+To verify persistence in PowerShell, request a session, replace the containers and reuse the same cookie. Run this within the 30-minute session timeout. A result of `True` means the server recovered the original session from PostgreSQL.
+
+```powershell
+$url = 'http://127.0.0.1:3000/api/csrf'
+$before = Invoke-RestMethod -Uri $url -SessionVariable client
+docker compose --env-file .env.docker down
+docker compose --env-file .env.docker up --wait
+$after = Invoke-RestMethod -Uri $url -WebSession $client
+[bool]($before.csrfToken -and $before.csrfToken -ceq $after.csrfToken)
+```
+
 ## Local setup
 
 ### 1. Install prerequisites and dependencies
