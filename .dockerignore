@@ -1,0 +1,17 @@
+# Only send the workspace manifests and backend build inputs to Docker.
+**
+!package.json
+!package-lock.json
+!tsconfig.common.json
+!apps/backend/package.json
+!apps/frontend/package.json
+!apps/backend/prisma.config.ts
+!apps/backend/prisma/schema.prisma
+!apps/backend/prisma/migrations/**
+!apps/backend/tsconfig.json
+!apps/backend/openapi.yaml
+!apps/backend/src/**/*.ts
+apps/backend/src/generated/**
+**/.env*
+**/node_modules
+**/dist

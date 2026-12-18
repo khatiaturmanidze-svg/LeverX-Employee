@@ -34,6 +34,47 @@ docs/                       Sample employee-upload spreadsheet
 scripts/                    Local Jira/Codex helpers and AI PR review
 ```
 
+## Local API and PostgreSQL with Docker
+
+Run these commands from the repository root with Docker Desktop in Linux container mode or Docker Engine with Compose v2 or newer. This starts the compiled backend and a separate PostgreSQL 18 database. For the full app with Vite, see [Local setup](#local-setup).
+
+### First start
+
+Generate `.env.docker` **once** with Node.js. This command refuses to overwrite an existing file. Keep the file private and reuse it with the same database volume.
+
+```sh
+node -e "const key = () => require('node:crypto').randomBytes(32).toString('hex'); require('node:fs').writeFileSync('.env.docker', 'DOCKER_DB_PASSWORD=' + key() + '\nDOCKER_SESSION_SECRET=' + key() + '\nAPI_PORT=3000\n', { flag: 'wx', mode: 0o600 })"
+```
+
+Change `API_PORT` in `.env.docker` if 3000 is busy. The port applies to both Express and the loopback address on your computer. Adjust the URLs below to match.
+
+```sh
+docker compose --env-file .env.docker up --build --wait
+docker compose --env-file .env.docker ps -a
+docker compose --env-file .env.docker logs migrate
+```
+
+Open <http://127.0.0.1:3000/health>. Expect HTTP 200 and `{"message":"Server is running"}`. The API image starts `node dist/server.js`. It does not include the React frontend.
+
+### Migrations and restarts
+
+Compose waits for `db` to accept connections, then runs `npm run db:migrate` (`prisma migrate deploy`) in the `migrate` image. An exit code of 0 means the job succeeded and the API can start. Both services connect to `db:5432/employee` inside Compose. The database has no published host port. Your existing `.env`, `DATABASE_URL` and `DIRECT_URL` are separate from this setup.
+
+- After changing code or adding migrations under `apps/backend/prisma/migrations`, rerun `docker compose --env-file .env.docker up --build --wait`. Prisma applies only pending migrations. No accounts are seeded.
+- For a clean database, use a new project name, e.g. `docker compose --env-file .env.docker -p employee-check up --build --wait`. Stop the other stack first to free the port. Keep the same `-p employee-check` on subsequent commands for this project.
+- Stop with `docker compose --env-file .env.docker down`. The named volume `pgdata` keeps the database across container replacement. **Adding `-v` deletes the volume and its data.**
+
+To verify persistence in PowerShell, request a session, replace the containers and reuse the same cookie. Run this within the 30-minute session timeout. A result of `True` means the server recovered the original session from PostgreSQL.
+
+```powershell
+$url = 'http://127.0.0.1:3000/api/csrf'
+$before = Invoke-RestMethod -Uri $url -SessionVariable client
+docker compose --env-file .env.docker down
+docker compose --env-file .env.docker up --wait
+$after = Invoke-RestMethod -Uri $url -WebSession $client
+[bool]($before.csrfToken -and $before.csrfToken -ceq $after.csrfToken)
+```
+
 ## Local setup
 
 ### 1. Install prerequisites and dependencies
