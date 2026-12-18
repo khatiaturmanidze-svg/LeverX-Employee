@@ -1,6 +1,6 @@
 {
   "ignore": ["src/db.json"],
-  "watch": ["src"],
-  "ext": "ts,js,json",
+  "watch": ["src", "openapi.yaml"],
+  "ext": "ts,js,json,yaml",
   "exec": "tsc -p tsconfig.json && node"
 }

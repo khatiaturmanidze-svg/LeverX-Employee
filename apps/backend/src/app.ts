@@ -5,6 +5,7 @@ import { createAuthMiddleware } from './middleware/auth.js';
 import { createSyntheticLatencyMiddleware } from './middleware/syntheticLatency.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createHealthRoutes } from './routes/healthRoutes.js';
+import { createDocsRoutes } from './routes/docsRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createAuthController } from './controllers/authController.js';
 import { createAuthRoutes } from './routes/authRoutes.js';
@@ -78,6 +79,7 @@ export function createApp(prisma: PrismaClient, options: AppOptions) {
   app.use(createHealthRoutes());
   api.use(express.json({ limit: '100kb' }));
   api.use(createHealthRoutes());
+  api.use(createDocsRoutes());
   api.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
