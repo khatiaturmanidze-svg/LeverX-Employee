@@ -1,10 +1,9 @@
 import React, { useActionState, useReducer } from 'react';
-import { IEmployee, CreateVisaInput } from '@/types/type';
+import { IEmployee } from '@/types/type';
 import { DetailRow } from './DetailRow';
-import VisaEditorList from './VisaEditorList';
 import { getInitialState, submitEditUser } from '../lib/helpers';
 import { EmployeeFormState, SubmitState } from '../model/state.types';
-import { editReducer, setField, setVisa } from '../model/state';
+import { editReducer, setField } from '../model/state';
 import { useUpdateEmployeeMutation } from '@/features/usersApi';
 import { BtnSubmit } from '@/shared/ui';
 import { initialSubmitState } from '@/shared/lib';
@@ -36,14 +35,6 @@ export function EmployeeEditForm({ user, onCancel }: EmployeEditFormProps) {
 
     return result;
   }, initialSubmitState);
-
-  const handleVisaChange = (
-    index: number,
-    field: keyof CreateVisaInput,
-    value: string,
-  ) => {
-    dispatch(setVisa(index, field, value));
-  };
 
   const renderEditableRow = (
     icon: string,
@@ -127,12 +118,6 @@ export function EmployeeEditForm({ user, onCancel }: EmployeEditFormProps) {
       {submitState.errors.citizenship && (
         <p className="form-error">{submitState.errors.citizenship}</p>
       )}
-
-      <VisaEditorList
-        visas={formData.visas}
-        onVisaChange={handleVisaChange}
-        errors={submitState.errors}
-      />
 
       {submitState.statusMessage && submitState.statusType === 'error' && (
         <p className="form-error">{submitState.statusMessage}</p>

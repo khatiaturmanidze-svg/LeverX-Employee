@@ -54,6 +54,12 @@ vi.mock(
   async () => (await import('./test-mocks')).detailsEmployeeEditFormModule,
 );
 
+vi.mock('@features/edit/ui/VisaEditorList', () => ({
+  default: ({ employeeId }: { employeeId: string }) => (
+    <div data-testid="visas">{employeeId}</div>
+  ),
+}));
+
 describe('pages/Details', () => {
   const resolveLazySections = async () => {
     await act(async () => {
@@ -183,10 +189,29 @@ describe('pages/Details', () => {
       container.querySelector('[data-testid="employee-view"]'),
     ).not.toBeNull();
     expect(container.querySelector('button.avatar-section__edit')).toBeNull();
+    expect(container.querySelector('[data-testid="visas"]')).toBeNull();
     expect(container.textContent).not.toContain('Not authorized');
     await act(async () => {
       root.unmount();
     });
+  });
+
+  it('lets employees manage their own visas without profile edit access', async () => {
+    setupBaseMocks();
+    canEditMock.mockReturnValue(false);
+    useGetHeaderPropsMock.mockReturnValue({
+      loggedUser: detailsViewedEmployee,
+      isAdmin: false,
+    });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    await act(async () => root.render(<Details />));
+    await resolveLazySections();
+    expect(container.querySelector('[data-testid="visas"]')?.textContent).toBe(
+      detailsViewedEmployee._id,
+    );
+    expect(container.querySelector('button.avatar-section__edit')).toBeNull();
+    await act(async () => root.unmount());
   });
 
   it('renders view mode and switches to edit mode when edit is clicked', async () => {
@@ -211,6 +236,9 @@ describe('pages/Details', () => {
       'button.avatar-section__edit',
     ) as HTMLButtonElement | null;
     expect(editBtn).toBeTruthy();
+    expect(container.querySelector('[data-testid="visas"]')?.textContent).toBe(
+      detailsViewedEmployee._id,
+    );
 
     await act(async () => {
       editBtn!.click();

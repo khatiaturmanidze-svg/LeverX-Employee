@@ -8,22 +8,28 @@ function isCalendarDate(value: string): boolean {
   );
 }
 
+export function validateVisaInput(visa: CreateVisaInput) {
+  const errors: Partial<Record<keyof CreateVisaInput, string>> = {};
+  if (!visa.issuing_country.trim()) errors.issuing_country = 'Required';
+  if (!visa.type.trim()) errors.type = 'Required';
+  const validStart = isCalendarDate(visa.start_date);
+  const validEnd = isCalendarDate(visa.end_date);
+  if (!validStart) errors.start_date = 'Enter a valid YYYY-MM-DD date';
+  if (!validEnd) errors.end_date = 'Enter a valid YYYY-MM-DD date';
+  if (validStart && validEnd && visa.end_date < visa.start_date) {
+    errors.end_date = 'End date must be on or after start date';
+  }
+  return errors;
+}
+
 export function validateVisaInputs(
   visas: CreateVisaInput[],
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   visas.forEach((visa, index) => {
-    const prefix = `visa_${index}`;
-    if (!visa.issuing_country.trim()) errors[`${prefix}_country`] = 'Required';
-    if (!visa.type.trim()) errors[`${prefix}_type`] = 'Required';
-    const validStart = isCalendarDate(visa.start_date);
-    const validEnd = isCalendarDate(visa.end_date);
-    if (!validStart)
-      errors[`${prefix}_start_date`] = 'Enter a valid YYYY-MM-DD date';
-    if (!validEnd)
-      errors[`${prefix}_end_date`] = 'Enter a valid YYYY-MM-DD date';
-    if (validStart && validEnd && visa.end_date < visa.start_date) {
-      errors[`${prefix}_end_date`] = 'End date must be on or after start date';
+    for (const [name, error] of Object.entries(validateVisaInput(visa))) {
+      const field = name === 'issuing_country' ? 'country' : name;
+      errors[`visa_${index}_${field}`] = error;
     }
   });
   return errors;
