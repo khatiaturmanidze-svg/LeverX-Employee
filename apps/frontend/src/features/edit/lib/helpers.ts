@@ -6,7 +6,6 @@ import {
   SubmitState,
 } from '../model/state.types';
 import { getErrorMessage, initialSubmitState } from '@shared/lib';
-import { toVisaInput, validateVisaInputs } from '@/shared/lib/visa';
 
 export const getEmployeeFormState = (user: IEmployee): EmployeeFormState => ({
   department: user.department,
@@ -28,14 +27,6 @@ export const getEmployeeFormState = (user: IEmployee): EmployeeFormState => ({
       )}-${String(user.date_birth.day).padStart(2, '0')}`
     : '',
   manager_id: user.manager?.id || '',
-
-  visas:
-    user.visa?.map((v) => ({
-      issuing_country: v.issuing_country,
-      type: v.type,
-      start_date: v.start_date,
-      end_date: v.end_date,
-    })) || [],
 });
 
 export const validateEmployeeForm = (formData: EmployeeFormState) => {
@@ -53,8 +44,6 @@ export const validateEmployeeForm = (formData: EmployeeFormState) => {
     if (!y || y < 1900 || !m || m < 1 || m > 12 || !d || d < 1 || d > 31)
       errors.date_birth = 'input format should be year-month-day';
   }
-
-  Object.assign(errors, validateVisaInputs(formData.visas));
 
   return errors;
 };
@@ -84,7 +73,6 @@ export const buildUpdatePayload = (
       })()
     : undefined,
   manager: formData.manager_id || undefined,
-  visa: formData.visas.map(toVisaInput),
 });
 
 export async function submitEditUser(

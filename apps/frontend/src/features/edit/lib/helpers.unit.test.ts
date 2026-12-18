@@ -18,7 +18,6 @@ describe('validateEmployeeForm', () => {
     last_native_name: 'Doe',
     date_birth: '1990-05-15',
     manager_id: 'manager1',
-    visas: [],
   };
 
   it('should return empty errors for valid form data', () => {
@@ -126,58 +125,6 @@ describe('validateEmployeeForm', () => {
     expect(errors.date_birth).toBeUndefined();
   });
 
-  it('should require visa issuing country', () => {
-    const formData = {
-      ...validFormData,
-      visas: [
-        { issuing_country: '', type: 'tourist', start_date: '', end_date: '' },
-      ],
-    };
-    const errors = validateEmployeeForm(formData);
-    expect(errors.visa_0_country).toBe('Required');
-  });
-
-  it('should require visa type', () => {
-    const formData = {
-      ...validFormData,
-      visas: [
-        { issuing_country: 'US', type: '', start_date: '', end_date: '' },
-      ],
-    };
-    const errors = validateEmployeeForm(formData);
-    expect(errors.visa_0_type).toBe('Required');
-  });
-
-  it('should validate multiple visas', () => {
-    const formData = {
-      ...validFormData,
-      visas: [
-        { issuing_country: '', type: 'tourist', start_date: '', end_date: '' },
-        { issuing_country: 'UK', type: '', start_date: '', end_date: '' },
-      ],
-    };
-    const errors = validateEmployeeForm(formData);
-    expect(errors.visa_0_country).toBe('Required');
-    expect(errors.visa_1_type).toBe('Required');
-  });
-
-  it('should allow valid visas', () => {
-    const formData = {
-      ...validFormData,
-      visas: [
-        {
-          issuing_country: 'US',
-          type: 'tourist',
-          start_date: '2023-01-01',
-          end_date: '2023-12-31',
-        },
-      ],
-    };
-    const errors = validateEmployeeForm(formData);
-    expect(errors.visa_0_country).toBeUndefined();
-    expect(errors.visa_0_type).toBeUndefined();
-  });
-
   it('should return multiple errors at once', () => {
     const formData = {
       ...validFormData,
@@ -215,47 +162,6 @@ describe('validateEmployeeForm', () => {
       last_native_name: 'Doe',
       date_birth: { year: 1990, month: 5, day: 15 },
       manager: 'manager1',
-      visa: [],
     });
-  });
-
-  it('submits only editable visa fields with unchanged calendar dates', () => {
-    const savedVisa = {
-      id: '12',
-      employeeId: 'employee-a',
-      issuing_country: ' Japanese ',
-      type: ' Work ',
-      start_date: '2024-02-29',
-      end_date: '2027-10-01',
-    };
-    expect(
-      buildUpdatePayload({ ...validFormData, visas: [savedVisa] }).visa,
-    ).toEqual([
-      {
-        issuing_country: 'Japanese',
-        type: 'Work',
-        start_date: '2024-02-29',
-        end_date: '2027-10-01',
-      },
-    ]);
-  });
-
-  it('rejects invalid visa dates and reversed calendar ranges before saving', () => {
-    const visa = {
-      issuing_country: 'Japanese',
-      type: 'Work',
-      start_date: '2026-02-30',
-      end_date: '2027-10-01',
-    };
-    expect(
-      validateEmployeeForm({ ...validFormData, visas: [visa] })
-        .visa_0_start_date,
-    ).toBeDefined();
-    expect(
-      validateEmployeeForm({
-        ...validFormData,
-        visas: [{ ...visa, start_date: '2028-10-01' }],
-      }).visa_0_end_date,
-    ).toBeDefined();
   });
 });

@@ -7,6 +7,7 @@ import { useGetHeaderProps } from '@shared/lib';
 import Loading from '@/shared/ui/Loading';
 import AccessDenied from '@/shared/ui/AccessDenied';
 
+const VisaEditorList = lazy(() => import('@features/edit/ui/VisaEditorList'));
 const AvatarSection = lazy(() => import('@shared/ui/AvatarSection'));
 
 const EmployeeView = lazy(async () => {
@@ -60,7 +61,7 @@ export default function Details(): React.ReactElement {
     return <Loading />;
   }
 
-  if (isLoading || isFetching) {
+  if (isLoading || (isFetching && viewedEmployee?._id !== id)) {
     return (
       <>
         <Header loggedInUser={loggedUser} isAdmin={isAdmin} />
@@ -100,13 +101,23 @@ export default function Details(): React.ReactElement {
           />
         </Suspense>
 
-        <Suspense fallback={<Loading />}>
-          {isEditing ? (
-            <EmployeeEditForm user={viewedEmployee} onCancel={handleExitEdit} />
-          ) : (
-            <EmployeeView user={viewedEmployee} />
+        <div className="profile-content" key={viewedEmployee._id}>
+          <Suspense fallback={<Loading />}>
+            {isEditing && canUserEdit ? (
+              <EmployeeEditForm
+                user={viewedEmployee}
+                onCancel={handleExitEdit}
+              />
+            ) : (
+              <EmployeeView user={viewedEmployee} />
+            )}
+          </Suspense>
+          {(canUserEdit || loggedUser?._id === viewedEmployee._id) && (
+            <Suspense fallback={<Loading />}>
+              <VisaEditorList employeeId={viewedEmployee._id} />
+            </Suspense>
           )}
-        </Suspense>
+        </div>
       </section>
     </>
   );

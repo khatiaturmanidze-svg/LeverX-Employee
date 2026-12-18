@@ -9,6 +9,16 @@ import * as usersApi from '@/features/usersApi';
 const baseUser: IEmployee = {
   _id: 'emp-1',
   role: 'employee',
+  visa: [
+    {
+      id: '42',
+      employeeId: 'emp-1',
+      issuing_country: 'Canada',
+      type: 'Work',
+      start_date: '2024-02-29',
+      end_date: '2027-10-01',
+    },
+  ],
   user_avatar: '',
   first_name: 'John',
   last_name: 'Doe',
@@ -115,7 +125,7 @@ describe('EmployeeEditForm', () => {
     });
   });
 
-  it('submits payload with correctly mapped fields and closes on success', async () => {
+  it('saves profile fields without replacing existing visas and closes on success', async () => {
     const onCancel = vi.fn();
     const container = document.createElement('div');
     const root = createRoot(container);
@@ -166,7 +176,6 @@ describe('EmployeeEditForm', () => {
         last_native_name: baseUser.last_native_name,
         date_birth: { year: 1990, month: 5, day: 15 },
         manager: 'manager-1',
-        visa: [],
       },
     });
     expect(onCancel).toHaveBeenCalledTimes(1);
