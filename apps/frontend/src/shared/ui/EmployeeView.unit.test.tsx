@@ -41,25 +41,6 @@ describe('EmployeeView', () => {
     expect(emailRow).toHaveTextContent('john.doe@example.com');
   });
 
-  it('renders visa info if available', () => {
-    render(<EmployeeView user={employeeViewMockUser} />);
-
-    const visasHeading = screen.getByRole('heading', { name: /visas/i });
-    expect(visasHeading).toBeInTheDocument();
-
-    const issuingCountryRow = screen.getByTestId('detail-Issuing-Country');
-    expect(issuingCountryRow).toHaveTextContent('Canada');
-
-    const typeRow = screen.getByTestId('detail-Type');
-    expect(typeRow).toHaveTextContent('Work');
-
-    const startDateRow = screen.getByTestId('detail-Start-Date');
-    expect(startDateRow).toHaveTextContent('2023-01-01');
-
-    const endDateRow = screen.getByTestId('detail-End-Date');
-    expect(endDateRow).toHaveTextContent('2024-01-01');
-  });
-
   it('renders fallback text for missing manager or date of birth', () => {
     const userWithoutManagerDOB = {
       ...employeeViewMockUser,

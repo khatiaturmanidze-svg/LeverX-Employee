@@ -216,11 +216,126 @@
   }
 }
 
-.visa-row__edit {
-  grid-column: 1/3;
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 1rem;
+.profile-content {
+  min-width: 0;
+  width: 100%;
+}
+
+.visas {
+  padding: 0 5rem $space-xxl;
+  font-size: 1.6rem;
+  color: $color-font;
+  overflow-wrap: anywhere;
+
+  @include respond(smaller-tab) {
+    padding: 0 $space-lg $space-lg;
+  }
+
+  &__heading,
+  .visa-row,
+  .visa-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: $space-sm;
+  }
+
+  &__heading,
+  .visa-row {
+    justify-content: space-between;
+    padding: $space-md $space-sm;
+    border-bottom: 1px solid $color-lighter-grey;
+  }
+
+  h2 {
+    text-transform: uppercase;
+    font-size: 2rem;
+    color: $color-darker-grey;
+  }
+
+  h3 {
+    font-size: 1.8rem;
+    margin-bottom: $space-xs;
+  }
+
+  > p,
+  nav {
+    margin: $space-sm;
+  }
+
+  button {
+    padding: $space-sm 1.4rem;
+    background-color: $color-lighter-grey;
+    color: $color-900;
+    border-radius: $radius-small;
+    font-weight: bold;
+    font-size: $font-small;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background-color: $color-100;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    &.visa-primary {
+      background-color: $color-700;
+      color: $color-white;
+
+      &:hover:not(:disabled) {
+        background-color: $color-900;
+      }
+    }
+  }
+
+  .visa-delete,
+  .form-error {
+    color: #a62525;
+  }
+}
+
+.visa-form {
+  margin-block: $space-md;
+
+  fieldset {
+    min-width: 0;
+    border: 1px solid $color-300;
+    border-radius: $radius-small;
+    padding: $space-md;
+  }
+
+  legend {
+    font-weight: bold;
+    padding: 0 $space-xs;
+  }
+
+  &__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $space-sm;
+
+    @include respond(phone) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  input {
+    display: block;
+    width: 100%;
+    margin-top: $space-xs;
+    padding: $space-sm;
+    color: inherit;
+    font: inherit;
+    border: 1px solid $color-grey;
+    border-radius: $radius-small;
+  }
+
+  .visa-actions {
+    margin-top: $space-md;
+  }
 }
 
 .employee-edit-form {

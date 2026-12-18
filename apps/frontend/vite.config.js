@@ -31,6 +31,9 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      // The API checks the browser origin on writes, including sign-in.
+      port: Number(env.VITE_FE_PORT || 5173),
+      strictPort: true,
       proxy: {
         '/api': {
           target: apiTarget,

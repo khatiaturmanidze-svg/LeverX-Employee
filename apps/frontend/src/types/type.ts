@@ -27,6 +27,13 @@ export interface Visa {
 export type CreateVisaInput = Omit<Visa, 'id' | 'employeeId'>;
 export type UpdateVisaInput = Partial<CreateVisaInput>;
 
+export interface VisaPage {
+  items: Visa[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 // Employee interface
 export interface IEmployee {
   // ID and avatar
@@ -65,7 +72,6 @@ export interface IEmployee {
 
 export type EmployeeUpdate = Partial<Omit<IEmployee, 'manager' | 'visa'>> & {
   manager?: string | null;
-  visa?: CreateVisaInput[];
 };
 
 export type CreateUserPayload = {

@@ -63,11 +63,14 @@ try {
     'Server running on port ' +
       (address && typeof address === 'object' ? address.port : config.port),
   );
-} catch {
+} catch (error) {
+  const portInUse =
+    error instanceof Error && 'code' in error && error.code === 'EADDRINUSE';
   console.error({
     event: 'backend_startup_failed',
-    message:
-      'Check database access, session migrations, and application configuration.',
+    message: portInUse
+      ? `Port ${config.port} is already in use. Stop the other server and restart the backend.`
+      : 'Check database access, session migrations, and application configuration.',
   });
   await closeResources();
   process.exitCode = 1;

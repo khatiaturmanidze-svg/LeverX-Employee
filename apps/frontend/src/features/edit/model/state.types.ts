@@ -1,5 +1,3 @@
-import { CreateVisaInput } from '@/types/type';
-
 export type EmployeeFormState = {
   department: string;
   building: string;
@@ -14,7 +12,6 @@ export type EmployeeFormState = {
   last_native_name: string;
   date_birth: string;
   manager_id: string;
-  visas: CreateVisaInput[];
 };
 
 export interface FormState {
@@ -23,7 +20,6 @@ export interface FormState {
 
 export enum EmployeeEditActionType {
   SET_FIELD = 'SET_FIELD',
-  SET_VISA = 'SET_VISA',
 }
 
 export type SetFieldAction<
@@ -34,15 +30,6 @@ export type SetFieldAction<
   value: EmployeeFormState[K];
 };
 
-export type SetVisaAction<
-  K extends keyof CreateVisaInput = keyof CreateVisaInput,
-> = {
-  type: EmployeeEditActionType.SET_VISA;
-  index: number;
-  field: K;
-  value: CreateVisaInput[K];
-};
-
 // current result of action
 export interface SubmitState {
   errors: Record<string, string>;
@@ -50,4 +37,4 @@ export interface SubmitState {
   statusType: 'success' | 'error' | null;
 }
 
-export type EmployeeEditAction = SetFieldAction | SetVisaAction;
+export type EmployeeEditAction = SetFieldAction;

@@ -99,46 +99,6 @@ export function EmployeeView({ user }: EmployeeViewProps) {
         isEditing={false}
         fieldName="citizenship"
       />
-
-      {user.visa && user.visa.length > 0 && (
-        <>
-          <h3 className="details-section__general">Visas</h3>
-          {user.visa?.map((v, i) => {
-            return (
-              <div key={v.id} className="visa-row">
-                <DetailRow
-                  icon="globe-icon"
-                  label="Issuing Country"
-                  value={v.issuing_country}
-                  isEditing={false}
-                  fieldName={`visa_${i}_issuing_country`}
-                />
-                <DetailRow
-                  icon="globe-icon"
-                  label="Type"
-                  value={v.type}
-                  isEditing={false}
-                  fieldName={`visa_${i}_type`}
-                />
-                <DetailRow
-                  icon="calendar-icon"
-                  label="Start Date"
-                  value={v.start_date}
-                  isEditing={false}
-                  fieldName={`visa_${i}_start_date`}
-                />
-                <DetailRow
-                  icon="calendar-icon"
-                  label="End Date"
-                  value={v.end_date}
-                  isEditing={false}
-                  fieldName={`visa_${i}_end_date`}
-                />
-              </div>
-            );
-          })}
-        </>
-      )}
     </div>
   );
 }
