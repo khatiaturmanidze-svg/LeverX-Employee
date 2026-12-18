@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { createApp } from '../dist/app.js';
 import { testSessionOptions } from './helpers/sessions.js';
 
@@ -105,6 +106,97 @@ test('frontend assets and avatars are separate from protected API routes', async
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.deepEqual(await response.json(), { error: 'Sign in required' });
   }
+});
+
+test('Swagger UI serves the visa contract and local assets without creating a session', async (t) => {
+  const { request } = await setup(t);
+  const page = await request('/api/docs');
+  assert.equal(page.status, 200);
+  assert.equal(new URL(page.url).pathname, '/api/docs/');
+  assert.equal(page.headers.get('set-cookie'), null);
+  assert.match(
+    page.headers.get('content-security-policy'),
+    /script-src 'self';/,
+  );
+  const html = await page.text();
+  assert.match(html, /id="swagger-ui"/);
+  for (const asset of [
+    'swagger-ui.css',
+    'swagger-ui-bundle.js',
+    'swagger-ui-standalone-preset.js',
+    'swagger-ui-init.js',
+  ]) {
+    assert.ok(html.includes('./' + asset));
+    const response = await request('/api/docs/' + asset);
+    assert.equal(response.status, 200, asset);
+    await response.body.cancel();
+  }
+  const source = await request('/api/openapi.yaml');
+  assert.match(source.headers.get('content-type'), /application\/yaml/);
+  assert.equal(
+    await source.text(),
+    await readFile(new URL('../openapi.yaml', import.meta.url), 'utf8'),
+  );
+  assert.equal((await request('/api/docs/missing.js')).status, 404);
+  assert.equal(
+    (await request('/api/employees/employee-a/visas', { method: 'POST' }))
+      .status,
+    403,
+  );
+});
+
+test('Swagger Try it out fetches CSRF only for same-origin visa writes', async (t) => {
+  const { request } = await setup(t);
+  const script = await request('/api/docs/swagger-ui-init.js');
+  const window = { location: { origin: 'https://app.example', search: '' } };
+  const csrf = t.mock.fn(async () =>
+    Response.json({ csrfToken: 'test-token' }),
+  );
+  // Capture the options actually delivered to the browser, including serialized functions.
+  runInNewContext(await script.text(), {
+    window,
+    URL,
+    fetch: csrf,
+    SwaggerUIStandalonePreset: {},
+    SwaggerUIBundle: Object.assign((options) => options, {
+      presets: {},
+      plugins: {},
+    }),
+  });
+  window.onload();
+  const { spec, requestInterceptor, showMutatedRequest } = window.ui;
+  assert.equal(showMutatedRequest, false);
+  const collection = '/employees/{employeeId}/visas';
+  assert.deepEqual(Object.keys(spec.paths[collection]), [
+    'parameters',
+    'get',
+    'post',
+  ]);
+  assert.deepEqual(Object.keys(spec.paths[collection + '/{visaId}']), [
+    'parameters',
+    'get',
+    'patch',
+    'delete',
+  ]);
+  const url = '/api/employees/employee-a/visas';
+  await requestInterceptor({ url, method: 'GET' });
+  await assert.rejects(
+    requestInterceptor({ url: 'https://other.example' + url, method: 'POST' }),
+  );
+  assert.equal(csrf.mock.callCount(), 0);
+  for (const method of ['POST', 'PATCH', 'DELETE']) {
+    const original = {
+      url: method === 'POST' ? url : url + '/1',
+      method,
+      headers: {},
+    };
+    const result = await requestInterceptor(original);
+    assert.equal(result.headers['X-CSRF-Token'], 'test-token');
+    assert.deepEqual(original.headers, {});
+  }
+  assert.equal(csrf.mock.callCount(), 3);
+  for (const call of csrf.mock.calls)
+    assert.equal(call.arguments[0], '/api/csrf');
 });
 
 test('unknown APIs and missing assets return JSON 404s instead of the React shell', async (t) => {

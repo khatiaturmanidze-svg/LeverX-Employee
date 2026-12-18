@@ -106,6 +106,7 @@ npm run dev
 This builds both workspaces, then starts the backend with file watching and the Vite development server.
 
 - Frontend: <http://localhost:5173>
+- [Swagger UI for the Visa API](http://localhost:5173/api/docs/) and [OpenAPI YAML](http://localhost:5173/api/openapi.yaml)
 - Backend health: <http://localhost:3000/health>
 - Browser API requests: `/api/...`; Vite forwards that prefix unchanged to Express.
 
@@ -214,7 +215,7 @@ The backend normally loads the root `.env`; it does not automatically select `.e
 
 Application endpoints use `/api`, including `/api/me`, `/api/csrf`, `/api/users`, `/api/requests/:employeeId`, and `/api/employees/:employeeId/visas`. `/health` and `/api/health` are public. React page routes serve `index.html`; unknown API paths and missing assets return JSON 404s.
 
-See the [backend guide](apps/backend/README.md) for API contracts, permissions, sessions, database tests, and the optional legacy JSON importer. PostgreSQL is runtime storage. The importer is a manual snapshot transfer; it can replace related visa/request rows for imported employees and does not synchronize JSON with SQL.
+The [Visa OpenAPI specification](apps/backend/openapi.yaml) covers all five visa endpoints. See the [backend guide](apps/backend/README.md) for permissions, sessions, database tests, and the optional legacy JSON importer. PostgreSQL is runtime storage. The importer is a manual snapshot transfer; it can replace related visa/request rows for imported employees and does not synchronize JSON with SQL.
 
 ## Samples, research, and optional automation
 

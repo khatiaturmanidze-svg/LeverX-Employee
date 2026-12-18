@@ -1,0 +1,453 @@
+openapi: 3.0.3
+info:
+  title: LeverX Employee Visa API
+  version: 1.0.0
+  description: |
+    Only the employee, their direct manager or an Admin can access the
+    employee's visas. Sign in and complete any required password change first.
+    Send the session cookie for the current environment with every request.
+
+    POST, PATCH and DELETE also require the configured browser origin and
+    the current session's CSRF token. Sign-in and password changes replace
+    both the session and its token. The server parses JSON (100kb limit)
+    before checking CSRF, then authenticates the session.
+
+    Bulk profile edits replace the visa list and generate new IDs. Fetch
+    the list again after a bulk replacement.
+servers:
+  - url: /api
+security:
+  - LocalSession: []
+  - ProductionSession: []
+tags:
+  - name: Visas
+    description: Manage visas for a single employee.
+
+paths:
+  /employees/{employeeId}/visas:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+    get:
+      tags: [Visas]
+      operationId: listVisas
+      summary: List an employee's visas
+      description: |
+        Results are ordered by sourcePosition, then id, both ascending.
+        Unknown or repeated query parameters return 400. Use positive
+        decimal integers without leading zeros for page and limit.
+        The offset (page - 1) * limit must not exceed 2147483647.
+      parameters:
+        - name: page
+          in: query
+          description: One-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483648
+            default: 1
+        - name: limit
+          in: query
+          description: Maximum number of visas per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: issuing_country
+          in: query
+          description: Exact case-insensitive match after trimming. A blank value disables the filter.
+          allowEmptyValue: true
+          schema:
+            type: string
+          example: japan
+      responses:
+        '200':
+          description: A page of visas. An existing employee with no matches receives an empty items array.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisaPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/EmployeeNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags: [Visas]
+      operationId: createVisa
+      summary: Add a visa to an employee's record
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVisa'
+      responses:
+        '201':
+          description: Created visa with its assigned ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visa'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/EmployeeNotFound'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /employees/{employeeId}/visas/{visaId}:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+      - $ref: '#/components/parameters/VisaId'
+    get:
+      tags: [Visas]
+      operationId: getVisa
+      summary: Get one visa for an employee
+      responses:
+        '200':
+          description: Visa matching both IDs in the path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visa'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/VisaNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Visas]
+      operationId: updateVisa
+      summary: Update one or more visa fields
+      description: The server combines the supplied fields with stored values before checking that end_date is on or after start_date.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchVisa'
+            example:
+              end_date: '2028-10-01'
+      responses:
+        '200':
+          description: Updated visa with the original ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visa'
+              example:
+                id: '9007199254740993'
+                employeeId: employee-a
+                issuing_country: Japan
+                type: Work
+                start_date: '2026-10-01'
+                end_date: '2028-10-01'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/VisaNotFound'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Visas]
+      operationId: deleteVisa
+      summary: Delete an employee's visa
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Visa deleted. The response body is empty.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/VisaNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  securitySchemes:
+    LocalSession:
+      type: apiKey
+      in: cookie
+      name: leverx.sid
+      description: Local HTTP session cookie (HttpOnly, SameSite=Lax, Path=/).
+    ProductionSession:
+      type: apiKey
+      in: cookie
+      name: __Host-leverx.sid
+      description: Production HTTPS session cookie (Secure, HttpOnly, SameSite=Lax, Path=/, no Domain).
+  parameters:
+    EmployeeId:
+      name: employeeId
+      in: path
+      required: true
+      description: ID of the employee who owns the visas.
+      schema:
+        $ref: '#/components/schemas/EmployeeId'
+    VisaId:
+      name: visaId
+      in: path
+      required: true
+      description: ID of a visa belonging to the employee in the path.
+      schema:
+        $ref: '#/components/schemas/VisaId'
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      description: Browser origin. Must exactly match the server's APP_ORIGIN.
+      schema:
+        type: string
+        format: uri
+      example: http://localhost:5173
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Send the csrfToken returned by GET /api/csrf with the same authenticated session cookie.
+      schema:
+        type: string
+        pattern: '^[a-f0-9]{64}$'
+
+  schemas:
+    EmployeeId:
+      type: string
+      minLength: 1
+      pattern: '\S'
+      example: employee-a
+    VisaId:
+      type: string
+      description: Positive PostgreSQL BIGINT from 1 to 9223372036854775807. Keep it as a decimal string to preserve precision.
+      pattern: '^[1-9][0-9]*$'
+      maxLength: 19
+      example: '9007199254740993'
+    IssuingCountry:
+      type: string
+      description: Issuing country. The server trims whitespace and rejects blank values.
+      minLength: 1
+      pattern: '\S'
+      example: Japan
+    VisaType:
+      type: string
+      description: Visa type. The server trims whitespace and rejects blank values.
+      minLength: 1
+      pattern: '\S'
+      example: Work
+    VisaDate:
+      type: string
+      format: date
+      description: Calendar date in YYYY-MM-DD format, from 0001-01-01 to 9999-12-31.
+      pattern: '^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+    CreateVisa:
+      type: object
+      description: Supply all four fields. The end date must be on or after the start date.
+      additionalProperties: false
+      required: [issuing_country, type, start_date, end_date]
+      properties:
+        issuing_country:
+          $ref: '#/components/schemas/IssuingCountry'
+        type:
+          $ref: '#/components/schemas/VisaType'
+        start_date:
+          $ref: '#/components/schemas/VisaDate'
+        end_date:
+          $ref: '#/components/schemas/VisaDate'
+      example:
+        issuing_country: Japan
+        type: Work
+        start_date: '2026-10-01'
+        end_date: '2027-10-01'
+    PatchVisa:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        issuing_country:
+          $ref: '#/components/schemas/IssuingCountry'
+        type:
+          $ref: '#/components/schemas/VisaType'
+        start_date:
+          $ref: '#/components/schemas/VisaDate'
+        end_date:
+          $ref: '#/components/schemas/VisaDate'
+    Visa:
+      type: object
+      additionalProperties: false
+      required: [id, employeeId, issuing_country, type, start_date, end_date]
+      properties:
+        id:
+          $ref: '#/components/schemas/VisaId'
+        employeeId:
+          $ref: '#/components/schemas/EmployeeId'
+        issuing_country:
+          $ref: '#/components/schemas/IssuingCountry'
+        type:
+          $ref: '#/components/schemas/VisaType'
+        start_date:
+          $ref: '#/components/schemas/VisaDate'
+        end_date:
+          $ref: '#/components/schemas/VisaDate'
+      example:
+        id: '9007199254740993'
+        employeeId: employee-a
+        issuing_country: Japan
+        type: Work
+        start_date: '2026-10-01'
+        end_date: '2027-10-01'
+    VisaPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, limit]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Visa'
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matching visas before pagination.
+        page:
+          type: integer
+          minimum: 1
+          maximum: 2147483648
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+      example:
+        items: []
+        total: 0
+        page: 1
+        limit: 20
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          description: Present when CSRF verification fails or a password change is required.
+          enum: [CSRF_FAILED, PASSWORD_CHANGE_REQUIRED]
+
+  responses:
+    BadRequest:
+      description: Invalid path, query or visa fields, an invalid date range, or malformed JSON.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: 'employeeId: employeeId is required'
+    Unauthorized:
+      description: Missing, expired or invalid authenticated session.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Sign in required
+    Forbidden:
+      description: Access denied, temporary password change required, or a write failed the Origin or CSRF check.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            permission:
+              value:
+                error: You do not have permission to access this employee
+            password:
+              value:
+                error: Replace your temporary password before continuing
+                code: PASSWORD_CHANGE_REQUIRED
+            csrf:
+              value:
+                error: CSRF verification failed
+                code: CSRF_FAILED
+    EmployeeNotFound:
+      description: The employee does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: employee not found
+    VisaNotFound:
+      description: The employee or visa does not exist, or the visa belongs to another employee.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: visa not found
+    BodyTooLarge:
+      description: The JSON body exceeds the 100kb limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: request body too large
+    InternalError:
+      description: Unexpected server failure. Internal details are omitted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: internal server error
+    ServiceUnavailable:
+      description: The session or account service is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Session service unavailable. Please try again later.

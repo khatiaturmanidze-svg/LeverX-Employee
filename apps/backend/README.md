@@ -31,7 +31,17 @@ Prisma CLI configuration uses `DIRECT_URL` when provided and otherwise falls bac
 
 ## Visa API
 
-All five visa endpoints are mounted at `/employees/:employeeId/visas`. Employee routes remain at `/users`.
+The [OpenAPI 3.0.3 specification](openapi.yaml) describes all five visa endpoints under `/api/employees/:employeeId/visas`. The paths below omit the `/api` prefix. Employee routes remain at `/users`.
+
+Open [Swagger UI](http://localhost:5173/api/docs/) through the app's configured `APP_ORIGIN`. The documentation at `/api/docs/` and the original YAML at `/api/openapi.yaml` are public. Visa data and actions still require sign-in.
+
+1. [Sign in to LeverX](http://localhost:5173/signin) in the same browser and complete any required password change.
+2. Open the list GET operation and select **Try it out**. Replace `employee-a` with an employee ID you can access. Clear the example country filter to list all countries.
+3. Select **Execute** to see the HTTP status and response. Use a returned visa ID for item operations.
+
+**POST, PATCH and DELETE change the connected database.** The browser supplies the session cookie and origin. Swagger UI fetches the current token from `/api/csrf` before each write. Opening the docs directly on a different backend port will cause the origin check to fail.
+
+Validate the specification from the repository root with `npx --yes @redocly/cli@2.95.1 lint apps/backend/openapi.yaml`. This check runs without a database or a running server.
 
 | Method | Path                                   | Success response                       |
 | ------ | -------------------------------------- | -------------------------------------- |
@@ -47,7 +57,9 @@ POST requires `issuing_country`, `type`, `start_date`, and `end_date`. PATCH acc
 
 The list accepts `page` (default `1`), `limit` (default `20`, maximum `100`), and optional `issuing_country` for an exact case-insensitive match. A blank country means no filter. Pagination requires positive whole numbers and a bounded offset; unknown or repeated query parameters are rejected. Results are ordered by `sourcePosition`, then `id`, and `total` counts all filtered matches before pagination.
 
-An existing employee with no matching visas receives an empty page with `200`; a missing employee or scoped visa receives `404`. Invalid visa input returns `400`. Errors use `{ "error": "message" }`, including malformed JSON (`400`), oversized JSON bodies (`413`), and unexpected failures (`500`, without internal details). JSON parsing runs before route authentication and uses Express's default `100kb` limit.
+An existing employee with no matching visas receives an empty page with `200`. A missing employee or scoped visa returns `404`. Invalid visa input or malformed JSON returns `400`. JSON parsing runs before CSRF and session checks and rejects bodies over `100kb` with `413`.
+
+Errors contain `{ "error": "message" }`. A `403` response can also include a `code` of `CSRF_FAILED` or `PASSWORD_CHANGE_REQUIRED`. Session or account service outages return `503`. Unexpected failures return `500` without internal details.
 
 Writes run in Prisma transactions and lock the employee row before reading or changing visa state. The existing bulk profile editor uses the same lock, but still replaces the entire visa array and generates new visa IDs. Clients must refetch after bulk replacement. The frontend currently uses that bulk editor rather than the dedicated visa endpoints.
 
